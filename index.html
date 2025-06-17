@@ -161,6 +161,15 @@
         </div>
     </div>
 
+    <section id="chaos-portfolio-section">
+      <h2>Chaos Theory Art Show Portfolio</h2>
+      <canvas id="chaosCanvas" width="800" height="600" style="border:1px solid #ccc; background: black;"></canvas>
+    </section>
+    <script type="module">
+      import { startChaosPortfolio } from './js/chaos_portfolio.js';
+      startChaosPortfolio(document.getElementById('chaosCanvas'));
+    </script>
+
     <script src="script.js"></script>
     <script src="quantum_art.js"></script>
 </body>

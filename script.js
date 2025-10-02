@@ -109,6 +109,14 @@ class VirtualBeeb {
             });
         });
 
+        // Add click sounds to all keyboard buttons
+        document.querySelectorAll('.key').forEach(key => {
+            key.addEventListener('click', () => {
+                const keyText = key.textContent || key.dataset.key || 'key';
+                this.playKeySound(keyText);
+            });
+        });
+
         // Close modals when clicking outside
         document.querySelectorAll('.modal').forEach(modal => {
             modal.addEventListener('click', (e) => {
@@ -227,12 +235,16 @@ class VirtualBeeb {
     }
 
     handleFunctionKey(key) {
+        // Play keyboard sound
+        this.playKeySound('F'); // Function keys get a regular sound
         this.emulator.keyboard.pressKey(key);
     }
 
     handleKeyPress(event) {
         const key = event.key.toUpperCase();
         if (this.emulator.keyboard.isMapped(key)) {
+            // Play keyboard sound for the specific character
+            this.playKeySound(event.key);
             this.emulator.keyboard.pressKey(key);
         }
     }
@@ -269,11 +281,8 @@ class VirtualBeeb {
         quantumContainer.className = 'quantum-container';
         terminalContainer.appendChild(quantumContainer);
 
-        // Create audio elements
-        const typingSound = new Audio('https://assets.mixkit.co/active_storage/sfx/2003/2003-preview.mp3');
-        const dropSound = new Audio('https://assets.mixkit.co/active_storage/sfx/1435/1435-preview.mp3');
-        typingSound.volume = 0.3;
-        dropSound.volume = 0.5;
+        // Create keyboard audio elements with multiple variations
+        const keyboardSounds = this.createKeyboardSounds();
 
         // Type out questions
         let currentQuestionIndex = 0;
@@ -297,9 +306,11 @@ class VirtualBeeb {
 
             if (!isDeleting && currentCharIndex <= currentQuestion.length) {
                 screenContent.innerHTML = currentText + '<span class="cursor">_</span>';
-                // Play typing sound
-                typingSound.currentTime = 0;
-                typingSound.play();
+                // Play keyboard sound for the character being typed
+                if (currentCharIndex > 0) {
+                    const typedChar = currentQuestion[currentCharIndex - 1];
+                    this.playKeySound(typedChar);
+                }
                 currentCharIndex++;
                 setTimeout(typeQuestion, currentTypingDelay);
             } else if (isDeleting && currentCharIndex >= 0) {
@@ -776,6 +787,77 @@ class VirtualBeeb {
             particle.style.setProperty('--delay', `${Math.random() * 5}s`);
             container.appendChild(particle);
         }
+    }
+
+    createKeyboardSounds() {
+        // Create synthetic keyboard sounds using Web Audio API
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        
+        return {
+            audioContext: audioContext,
+            // Different frequencies for different key types
+            frequencies: {
+                regular: [440, 523, 587, 659], // Different key pitches
+                space: [220], // Lower for spacebar
+                enter: [330, 440], // Chord for enter
+                backspace: [880, 660] // Higher for backspace
+            }
+        };
+    }
+
+    playKeyboardSound(keyboardSounds, keyType = 'regular') {
+        const { audioContext, frequencies } = keyboardSounds;
+        
+        // Resume audio context if suspended (browser policy)
+        if (audioContext.state === 'suspended') {
+            audioContext.resume();
+        }
+
+        // Get random frequency from the key type
+        const freqArray = frequencies[keyType] || frequencies.regular;
+        const frequency = freqArray[Math.floor(Math.random() * freqArray.length)];
+        
+        // Create oscillator for the key sound
+        const oscillator = audioContext.createOscillator();
+        const gainNode = audioContext.createGain();
+        
+        // Connect the nodes
+        oscillator.connect(gainNode);
+        gainNode.connect(audioContext.destination);
+        
+        // Configure the sound
+        oscillator.frequency.setValueAtTime(frequency, audioContext.currentTime);
+        oscillator.type = 'square'; // More retro/mechanical sound
+        
+        // Quick attack and decay for key-like sound
+        gainNode.gain.setValueAtTime(0, audioContext.currentTime);
+        gainNode.gain.linearRampToValueAtTime(0.1, audioContext.currentTime + 0.01); // Quick attack
+        gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.1); // Quick decay
+        
+        // Add a tiny bit of randomness for more realistic variation
+        const randomPitch = 1 + (Math.random() - 0.5) * 0.1;
+        oscillator.frequency.setValueAtTime(frequency * randomPitch, audioContext.currentTime);
+        
+        // Play the sound
+        oscillator.start(audioContext.currentTime);
+        oscillator.stop(audioContext.currentTime + 0.1);
+    }
+
+    // Enhanced method for different key types
+    playKeySound(char) {
+        const keyboardSounds = this.keyboardSounds || this.createKeyboardSounds();
+        this.keyboardSounds = keyboardSounds; // Cache for reuse
+        
+        let keyType = 'regular';
+        if (char === ' ') {
+            keyType = 'space';
+        } else if (char === '\n' || char === '\r') {
+            keyType = 'enter';
+        } else if (char === '\b') {
+            keyType = 'backspace';
+        }
+        
+        this.playKeyboardSound(keyboardSounds, keyType);
     }
 }
 
